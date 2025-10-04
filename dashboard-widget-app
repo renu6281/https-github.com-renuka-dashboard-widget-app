@@ -1,0 +1,332 @@
+import React, { useState, useReducer } from 'react';
+import { X, Plus, Search } from 'lucide-react';
+
+// Initial dashboard data
+const initialDashboard = {
+  categories: [
+    {
+      id: 'cspm',
+      name: 'CSPM Executive Dashboard',
+      widgets: [
+        { id: 'w1', name: 'Cloud Accounts', text: 'Total: 2 accounts connected (2 Active)' },
+        { id: 'w2', name: 'Cloud Account Risk Assessment', text: '9659 Total risks identified across all accounts' }
+      ]
+    },
+    {
+      id: 'cwpp',
+      name: 'CWPP Dashboard',
+      widgets: [
+        { id: 'w3', name: 'Top 5 Namespace Specific Alerts', text: 'No data available for alerts' },
+        { id: 'w4', name: 'Workload Alerts', text: 'Current active alerts: 0' }
+      ]
+    },
+    {
+      id: 'registry',
+      name: 'Registry Scan',
+      widgets: [
+        { id: 'w5', name: 'Image Risk Assessment', text: '1470 Total vulnerabilities found' },
+        { id: 'w6', name: 'Image Security Issues', text: '2 Critical issues detected' }
+      ]
+    }
+  ]
+};
+
+// Reducer for state management
+function dashboardReducer(state, action) {
+  switch (action.type) {
+    case 'ADD_WIDGET':
+      return {
+        ...state,
+        categories: state.categories.map(cat =>
+          cat.id === action.categoryId
+            ? {
+                ...cat,
+                widgets: [...cat.widgets, {
+                  id: `w${Date.now()}`,
+                  name: action.widget.name,
+                  text: action.widget.text
+                }]
+              }
+            : cat
+        )
+      };
+    case 'REMOVE_WIDGET':
+      return {
+        ...state,
+        categories: state.categories.map(cat => ({
+          ...cat,
+          widgets: cat.widgets.filter(w => w.id !== action.widgetId)
+        }))
+      };
+    case 'TOGGLE_WIDGET':
+      const widget = action.widget;
+      const categoryHasWidget = state.categories
+        .find(c => c.id === action.categoryId)
+        ?.widgets.some(w => w.id === widget.id);
+      
+      if (categoryHasWidget) {
+        return {
+          ...state,
+          categories: state.categories.map(cat =>
+            cat.id === action.categoryId
+              ? { ...cat, widgets: cat.widgets.filter(w => w.id !== widget.id) }
+              : cat
+          )
+        };
+      } else {
+        return {
+          ...state,
+          categories: state.categories.map(cat =>
+            cat.id === action.categoryId
+              ? { ...cat, widgets: [...cat.widgets, widget] }
+              : cat
+          )
+        };
+      }
+    default:
+      return state;
+  }
+}
+
+export default function Dashboard() {
+  const [state, dispatch] = useReducer(dashboardReducer, initialDashboard);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [showManageModal, setShowManageModal] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [newWidget, setNewWidget] = useState({ name: '', text: '' });
+
+  // Get all widgets for search
+  const allWidgets = state.categories.flatMap(cat =>
+    cat.widgets.map(w => ({ ...w, categoryName: cat.name, categoryId: cat.id }))
+  );
+
+  const filteredWidgets = searchTerm
+    ? allWidgets.filter(w =>
+        w.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        w.text.toLowerCase().includes(searchTerm.toLowerCase())
+      )
+    : [];
+
+  const handleAddWidget = () => {
+    if (newWidget.name && newWidget.text && selectedCategory) {
+      dispatch({
+        type: 'ADD_WIDGET',
+        categoryId: selectedCategory,
+        widget: newWidget
+      });
+      setNewWidget({ name: '', text: '' });
+      setShowAddModal(false);
+      setSelectedCategory(null);
+    }
+  };
+
+  const openAddModal = (categoryId) => {
+    setSelectedCategory(categoryId);
+    setShowAddModal(true);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="mb-6">
+          <h1 className="text-2xl font-bold text-gray-800 mb-4">Dashboard</h1>
+          
+          {/* Search Bar */}
+          <div className="flex gap-4 items-center">
+            <div className="flex-1 relative">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <input
+                type="text"
+                placeholder="Search widgets..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              />
+            </div>
+            <button
+              onClick={() => setShowManageModal(true)}
+              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+            >
+              Manage Widgets
+            </button>
+          </div>
+
+          {/* Search Results */}
+          {searchTerm && (
+            <div className="mt-4 bg-white rounded-lg shadow p-4">
+              <h3 className="font-semibold mb-2">Search Results ({filteredWidgets.length})</h3>
+              {filteredWidgets.length > 0 ? (
+                <div className="space-y-2">
+                  {filteredWidgets.map(w => (
+                    <div key={w.id} className="p-3 border rounded hover:bg-gray-50">
+                      <div className="font-medium">{w.name}</div>
+                      <div className="text-sm text-gray-600">{w.text}</div>
+                      <div className="text-xs text-gray-400 mt-1">Category: {w.categoryName}</div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500">No widgets found</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Categories and Widgets */}
+        <div className="space-y-6">
+          {state.categories.map(category => (
+            <div key={category.id} className="bg-white rounded-lg shadow-md p-6">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-xl font-semibold text-gray-800">{category.name}</h2>
+                <button
+                  onClick={() => openAddModal(category.id)}
+                  className="flex items-center gap-2 px-4 py-2 bg-white border-2 border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50 transition"
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Widget
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {category.widgets.map(widget => (
+                  <div key={widget.id} className="bg-gray-50 rounded-lg p-4 relative border border-gray-200">
+                    <button
+                      onClick={() => dispatch({ type: 'REMOVE_WIDGET', widgetId: widget.id })}
+                      className="absolute top-2 right-2 p-1 hover:bg-gray-200 rounded transition"
+                    >
+                      <X className="w-4 h-4 text-gray-600" />
+                    </button>
+                    <h3 className="font-semibold text-gray-800 mb-2 pr-6">{widget.name}</h3>
+                    <p className="text-sm text-gray-600">{widget.text}</p>
+                  </div>
+                ))}
+                
+                {category.widgets.length === 0 && (
+                  <div className="bg-gray-50 rounded-lg p-4 border border-dashed border-gray-300 text-center text-gray-400">
+                    No widgets added yet
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Add Widget Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-semibold">Add New Widget</h3>
+              <button onClick={() => setShowAddModal(false)}>
+                <X className="w-6 h-6 text-gray-600" />
+              </button>
+            </div>
+            
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Widget Name
+                </label>
+                <input
+                  type="text"
+                  value={newWidget.name}
+                  onChange={(e) => setNewWidget({ ...newWidget, name: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter widget name"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Widget Text
+                </label>
+                <textarea
+                  value={newWidget.text}
+                  onChange={(e) => setNewWidget({ ...newWidget, text: e.target.value })}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  placeholder="Enter widget content"
+                  rows="4"
+                />
+              </div>
+              
+              <div className="flex gap-3 justify-end">
+                <button
+                  onClick={() => setShowAddModal(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleAddWidget}
+                  disabled={!newWidget.name || !newWidget.text}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:bg-gray-300 disabled:cursor-not-allowed"
+                >
+                  Add Widget
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Widgets Modal */}
+      {showManageModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg p-6 w-full max-w-2xl max-h-[80vh] overflow-y-auto">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-xl font-semibold">Manage Widgets</h3>
+              <button onClick={() => setShowManageModal(false)}>
+                <X className="w-6 h-6 text-gray-600" />
+              </button>
+            </div>
+            
+            <div className="space-y-6">
+              {state.categories.map(category => (
+                <div key={category.id} className="border-b pb-4">
+                  <h4 className="font-semibold text-gray-800 mb-3">{category.name}</h4>
+                  <div className="space-y-2">
+                    {allWidgets
+                      .filter(w => w.categoryId === category.id || !category.widgets.some(cw => cw.id === w.id))
+                      .map(widget => {
+                        const isChecked = category.widgets.some(w => w.id === widget.id);
+                        return (
+                          <label key={widget.id} className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => dispatch({
+                                type: 'TOGGLE_WIDGET',
+                                categoryId: category.id,
+                                widget: { id: widget.id, name: widget.name, text: widget.text }
+                              })}
+                              className="w-4 h-4 text-blue-600"
+                            />
+                            <div>
+                              <div className="font-medium text-sm">{widget.name}</div>
+                              <div className="text-xs text-gray-500">{widget.text}</div>
+                            </div>
+                          </label>
+                        );
+                      })}
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            <div className="mt-6 flex justify-end">
+              <button
+                onClick={() => setShowManageModal(false)}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
